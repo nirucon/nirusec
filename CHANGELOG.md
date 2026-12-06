@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 (2026-12-06)
+
+- The window toolkit and its widgets come from NIRUKIT 0.3.0, the crate
+  shared by the NIRUX GUI apps, instead of a copy of their own. The window
+  looks the same (golden images of every view in three themes); copy and
+  paste work as before.
+- The frame is painted tile by tile into shared memory instead of through
+  a framebuffer of the whole window.
+
 ## 0.3.2 (2026-11-22)
 
 - The installer puts the privileged helper in place first and stops before

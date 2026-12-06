@@ -1,6 +1,7 @@
 use crate::gui::canvas::Rect;
-use crate::gui::shell::{App, Waker};
+use crate::gui::shell::Waker;
 use crate::gui::theme::Palette;
+use crate::gui::ui::WidgetApp as App;
 use crate::gui::ui::{keys, Btn, Frame, KeyEv, State, Sz, Ui};
 use nirusec::{
     access::{self, Eval, Origin},

@@ -1,11 +1,7 @@
-//! The NIRU X11 toolkit: software canvas, text, theme, widgets and the
-//! event loop. Shared by copy with the other ported NIRU tools, so not every
-//! program uses every widget.
+//! The NIRU X11 toolkit comes from NIRUKIT (the crate shared by the NIRUX
+//! GUI apps), with its widget layer as `ui`; NIRUSEC adds its logo and
+//! window icons.
 #![allow(dead_code)]
-pub mod canvas;
 pub mod logo;
-pub mod shell;
-pub mod text;
-pub mod theme;
-pub mod ui;
-pub mod x;
+pub use nirukit::widgets as ui;
+pub use nirukit::{canvas, shell, theme, x};

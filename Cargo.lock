@@ -216,12 +216,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "nirukit"
+version = "0.3.0"
+source = "git+https://github.com/nirucon/nirukit?tag=v0.3.0#07439ae16e1a21a7029324313c28b76824acc6ea"
+dependencies = [
+ "ab_glyph",
+ "libc",
+ "toml",
+ "x11rb",
+]
+
+[[package]]
 name = "nirusec"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "ab_glyph",
  "chrono",
  "libc",
+ "nirukit",
  "serde",
  "serde_json",
  "toml",

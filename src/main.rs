@@ -87,6 +87,7 @@ fn notify_if_needed(previous: Option<&Status>, current: &Status) {
 }
 
 fn main() {
+    nirukit::app::init("nirusec");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let helper_name = std::env::current_exe()
         .ok()
@@ -211,17 +212,27 @@ fn main() {
     run_gui(initial);
 }
 
+/// The window icons: the NIRUX logo with an S.
+fn icons(p: &gui::theme::Palette) -> Vec<(u32, u32, Vec<u32>)> {
+    gui::logo::window_icons(p, 'S')
+}
+
 fn run_gui(initial: Option<View>) {
     let started = std::time::Instant::now();
-    let mut app = app::NirusecApp::new(initial, gui::shell::waker());
+    let app = app::NirusecApp::new(initial, gui::shell::waker());
     let opts = gui::shell::Opts {
         title: "NIRUSEC",
         class: "nirusec",
         size: (980, 720),
+        pos: (0, 0),
         min: (360, 320),
-        icon: 'S',
-        timing_env: "NIRUSEC_TIMING",
+        kind: gui::x::Kind::Normal,
+        icon: icons,
+        watch: Vec::new(),
+        claim: None,
+        conn: None,
     };
+    let mut app = gui::ui::Widgets::new(app, "NIRUSEC");
     if let Err(error) = gui::shell::run(&mut app, opts, started) {
         eprintln!("nirusec: display/window initialization failed: {error}");
         eprintln!("NIRUSEC needs a graphical X11/XWayland session for the GUI. Use --check/--status headlessly.");
