@@ -10,6 +10,11 @@
 # PolicyKit action use sudo.
 set -eu
 
+# Cargo.toml, VERSION, assets and a prebuilt ./nirusec are read beside this
+# script, so it gives the same result from any working directory.
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+cd "$HERE"
+
 PREFIX="${NIRUSEC_PREFIX:-$HOME/.local}"
 BINDIR="$PREFIX/bin"
 APPDIR="$PREFIX/share/applications"
