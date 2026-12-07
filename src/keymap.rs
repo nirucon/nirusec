@@ -28,13 +28,13 @@ pub enum K {
 
 /// The view keys and the line of help for each, in the order of `VIEWS`.
 const VIEW_KEYS: [(&str, &str); 7] = [
-    ("Ctrl+1", "Overview"),
-    ("Ctrl+2", "Firewall"),
-    ("Ctrl+3", "Ports"),
-    ("Ctrl+4", "Logs"),
-    ("Ctrl+5", "Updates"),
-    ("Ctrl+6", "Firmware"),
-    ("Ctrl+7", "Docker"),
+    ("Ctrl+1, ~Ctrl+Alt+1", "Overview"),
+    ("Ctrl+2, ~Ctrl+Alt+2", "Firewall"),
+    ("Ctrl+3, ~Ctrl+Alt+3", "Ports"),
+    ("Ctrl+4, ~Ctrl+Alt+4", "Logs"),
+    ("Ctrl+5, ~Ctrl+Alt+5", "Updates"),
+    ("Ctrl+6, ~Ctrl+Alt+6", "Firmware"),
+    ("Ctrl+7, ~Ctrl+Alt+7", "Docker"),
 ];
 
 pub fn table() -> Keymap<K> {
@@ -46,9 +46,12 @@ pub fn table() -> Keymap<K> {
             close_window: None,
             find: None,
         })
+        // The old checks ignored Alt (and Shift for Esc, F5 and Ctrl+R):
+        // those variants stay, hidden.
+        .bind("~Ctrl+Alt+Q, ~Ctrl+Alt+W", K::Quit, "")
         .bind("~Shift+Esc", K::Close, "")
         .bind(
-            "F5, Ctrl+R, ~Shift+F5, ~Ctrl+Shift+R",
+            "F5, Ctrl+R, ~Shift+F5, ~Ctrl+Shift+R, ~Ctrl+Alt+R, ~Ctrl+Alt+Shift+R",
             K::Refresh,
             "Refresh",
         )
@@ -130,6 +133,37 @@ mod tests {
             assert_eq!(m.lookup(&ch(d, true, false)), Some(K::View(i as u8)));
         }
         assert_eq!(m.lookup(&ch('8', true, false)), None);
+    }
+
+    #[test]
+    fn the_old_modifier_variants_still_work() {
+        let m = table();
+        let alt = |c: char, shift: bool| KeyEv {
+            sym: c as u32,
+            ctrl: true,
+            shift,
+            alt: true,
+            logo: false,
+            base: c.to_ascii_lowercase() as u32,
+            ch: Some(c),
+        };
+        assert_eq!(m.lookup(&alt('q', false)), Some(K::Quit));
+        assert_eq!(m.lookup(&alt('w', false)), Some(K::Quit));
+        assert_eq!(m.lookup(&alt('r', false)), Some(K::Refresh));
+        assert_eq!(m.lookup(&alt('R', true)), Some(K::Refresh));
+        for (i, d) in ('1'..='7').enumerate() {
+            assert_eq!(m.lookup(&alt(d, false)), Some(K::View(i as u8)));
+        }
+        // A layout that types the digit with Shift (AZERTY): Ctrl+Shift+1.
+        assert_eq!(
+            m.lookup(&ev('1' as u32, Some('1'), true, true)),
+            Some(K::View(0))
+        );
+        // The aliases stay out of the help.
+        let help = table().help();
+        assert!(help
+            .iter()
+            .all(|s| s.rows.iter().all(|r| !r.0.contains("Alt"))));
     }
 
     #[test]

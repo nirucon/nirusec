@@ -14,6 +14,12 @@ Needs NIRUKIT 0.6.0.
   `Esc` closes a pop-up list, then a confirmation, then leaves a text
   field. `Esc` never quits NIRUSEC (it is a normal window, not a pop-up).
   NIRUSEC has no search, so `/` and `Ctrl+F` stay free.
+- The modifier variants the old key checks happened to accept keep
+  working as hidden aliases: `Ctrl+Alt+Q`, `Ctrl+Alt+W`, `Ctrl+Alt+R`,
+  `Ctrl+Alt+1` to `Ctrl+Alt+7`, `Shift+Esc`, `Shift+F5`, `Ctrl+Shift+R`
+  and `Ctrl+Alt+Shift+R`. `Ctrl+Q` and `Ctrl+R` now also work with Caps
+  Lock on. Only Super combinations (`Ctrl+Super+Q` and the like) no longer
+  reach NIRUSEC: Super is never an in-app key in the suite.
 - Errors when a background job cannot start read the suite's way: "Could
   not start the status check: ...".
 - HiDPI: the widget layer of NIRUKIT 0.6.0 does not scale its fonts and
