@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (p5-kit2): 0.4.0
+## 0.4.0 (2026-12-07)
 
 Needs NIRUKIT 0.6.0.
 
