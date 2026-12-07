@@ -112,15 +112,16 @@ In the window:
 
 | Key | Action |
 |---|---|
+| `?` / `F1` | Show the keys (in a text field `?` types; `F1` always works) |
 | `Tab` / `Shift+Tab` | Move between buttons, fields and lists |
 | `Enter` / `Space` | Press the focused button, open the focused list |
 | `Up` / `Down` | Change the focused list; otherwise scroll |
 | `Page Up` / `Page Down`, `Home` / `End` | Scroll the view |
 | `Ctrl+1` … `Ctrl+7` | Overview, Firewall, Ports, Logs, Updates, Firmware, Docker |
 | `F5` / `Ctrl+R` | Refresh |
-| `Esc` | Close a confirmation or an open list |
+| `Esc` | Close the help, an open list or a confirmation, or leave a text field |
 | `Ctrl+V` | Paste into a text field |
-| `Ctrl+Q` / `Ctrl+W` | Close |
+| `Ctrl+Q` / `Ctrl+W` | Quit |
 
 `--check` is short-lived on purpose. NIRUBAR runs it only when the cache is
 stale, so a running bar never starts package queries every second.

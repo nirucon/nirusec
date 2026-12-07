@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased (p5-kit2): 0.4.0
+
+Needs NIRUKIT 0.6.0.
+
+- **The suite's key standard.** `?` or `F1` shows every key of the window
+  in a help overlay drawn from NIRUSEC's own key table (`src/keymap.rs`),
+  so the help and the keys cannot drift apart. `Esc`, `F1`, `?`, `q` or a
+  click outside closes it; it scrolls in a short window. In a text field
+  `?` still types (`F1` always shows the help).
+- Every key NIRUSEC had keeps working: `Ctrl+Q` and `Ctrl+W` quit (one
+  window), `F5` and `Ctrl+R` refresh, `Ctrl+1` to `Ctrl+7` switch views,
+  `Esc` closes a pop-up list, then a confirmation, then leaves a text
+  field. `Esc` never quits NIRUSEC (it is a normal window, not a pop-up).
+  NIRUSEC has no search, so `/` and `Ctrl+F` stay free.
+- Errors when a background job cannot start read the suite's way: "Could
+  not start the status check: ...".
+- HiDPI: the widget layer of NIRUKIT 0.6.0 does not scale its fonts and
+  controls yet, so NIRUSEC keeps its sizes (scaling only the app's own
+  margins would look broken). It follows when the widget layer scales.
+- Tests: the Xvfb end-to-end test checks that `?` types in a text field,
+  that `?` and `F1` open the help and `Esc` and `F1` close it; the
+  screenshot script takes the help overlay at two widths (`SHOOT_KEY`).
+
 ## 0.3.4 (2026-12-07)
 
 - Ports: an address bound to an interface is read correctly. An IPv6

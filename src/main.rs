@@ -1,6 +1,8 @@
 mod app;
 mod gui;
 mod helper;
+mod keymap;
+mod window;
 
 use app::View;
 use nirusec::{cache, firewall, model::Status, system};
@@ -232,7 +234,7 @@ fn run_gui(initial: Option<View>) {
         claim: None,
         conn: None,
     };
-    let mut app = gui::ui::Widgets::new(app, "NIRUSEC");
+    let mut app = window::Window::new(app);
     if let Err(error) = gui::shell::run(&mut app, opts, started) {
         eprintln!("nirusec: display/window initialization failed: {error}");
         eprintln!("NIRUSEC needs a graphical X11/XWayland session for the GUI. Use --check/--status headlessly.");

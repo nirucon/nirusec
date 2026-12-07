@@ -3,6 +3,7 @@ use crate::gui::shell::Waker;
 use crate::gui::theme::Palette;
 use crate::gui::ui::WidgetApp as App;
 use crate::gui::ui::{keys, Btn, Frame, KeyEv, State, Sz, Ui};
+use crate::keymap::K;
 use nirusec::{
     access::{self, Eval, Origin},
     cache,
@@ -259,6 +260,9 @@ pub struct NirusecApp {
     status_busy: bool,
     helper_busy: bool,
     message: Option<(String, bool)>,
+    /// What the key being handled means (from the key table), set by the
+    /// window for `key`.
+    pub act: Option<K>,
     output: Option<String>,
     rules_loaded: bool,
     fw: Option<StatusData>,
@@ -357,6 +361,7 @@ impl NirusecApp {
             status_busy: false,
             helper_busy: false,
             message: None,
+            act: None,
             output: None,
             rules_loaded: false,
             fw: None,
@@ -407,7 +412,10 @@ impl NirusecApp {
             });
         if let Err(error) = result {
             self.status_busy = false;
-            self.message = Some((format!("cannot start status check: {error}"), true));
+            self.message = Some((
+                nirukit::look::could_not("start the status check", &error.to_string()),
+                true,
+            ));
         }
     }
 
@@ -430,7 +438,10 @@ impl NirusecApp {
             });
         if let Err(error) = result {
             self.helper_busy = false;
-            self.message = Some((format!("cannot start privileged operation: {error}"), true));
+            self.message = Some((
+                nirukit::look::could_not("start the privileged operation", &error.to_string()),
+                true,
+            ));
         }
     }
 
@@ -2199,13 +2210,16 @@ impl App for NirusecApp {
         self.confirmation(ui, &pal);
     }
 
-    fn key(&mut self, k: &KeyEv, st: &mut State) -> bool {
-        if k.ctrl && matches!(k.ch, Some('q') | Some('w')) {
+    fn key(&mut self, _k: &KeyEv, st: &mut State) -> bool {
+        // What the key means comes from the key table (`keymap.rs`), looked
+        // up by the window with the key.
+        let act = self.act;
+        if act == Some(K::Quit) {
             st.quit = true;
             return true;
         }
         if self.confirm.is_some() {
-            if k.is(keys::ESCAPE) && !st.popup_open() {
+            if act == Some(K::Close) && !st.popup_open() {
                 self.confirm = None;
                 self.modal_h = 0;
                 st.blur();
@@ -2213,26 +2227,23 @@ impl App for NirusecApp {
             }
             return false;
         }
-        if k.is(keys::F5) || k.ctrl && matches!(k.ch, Some('r') | Some('R')) {
-            if !self.status_busy {
-                self.refresh_all();
-            }
-            return true;
-        }
-        // Ctrl+1 … Ctrl+7 switch views.
-        if k.ctrl {
-            if let Some(d) = k.ch.and_then(|c| c.to_digit(10)) {
-                if (1..=7).contains(&d) {
-                    let view = VIEWS[d as usize - 1];
-                    if self.view != view {
-                        self.view = view;
-                        st.reset_scroll(SCROLL);
-                    }
-                    return true;
+        match act {
+            Some(K::Refresh) => {
+                if !self.status_busy {
+                    self.refresh_all();
                 }
+                true
             }
+            Some(K::View(i)) => {
+                let view = VIEWS[usize::from(i)];
+                if self.view != view {
+                    self.view = view;
+                    st.reset_scroll(SCROLL);
+                }
+                true
+            }
+            _ => false,
         }
-        false
     }
 
     fn key_late(&mut self, k: &KeyEv, st: &mut State) -> bool {

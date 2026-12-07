@@ -77,6 +77,10 @@ sleep 0.4
 click 'nirusec-port'
 xdotool type --delay 30 '8080'
 click 'nirusec-note'
+# In a text field '?' types (no help); BackSpace takes it out again.
+xdotool type --delay 30 '?'; sleep 0.4
+grep -q '^help|open' "$SB/err" && fail "? in a text field opened the help"
+xdotool key BackSpace; sleep 0.2
 xdotool type --delay 30 'printer'
 sleep 0.3
 click 'Allow…'
@@ -94,5 +98,17 @@ xdotool key Escape; sleep 0.5
 xdotool key ctrl+3; sleep 0.5
 xdotool key ctrl+1; sleep 0.5
 ops | grep -q '^safe-mode' && fail "Esc ran safe mode"
+# The help overlay: '?' and F1 open it, Esc and F1 close it, and the keys
+# pressed while it is open do nothing underneath.
+xdotool key question; sleep 0.5
+[ "$(grep -c '^help|open' "$SB/err")" -eq 1 ] || fail "? did not open the help"
+xdotool key ctrl+2; sleep 0.3
+xdotool key Escape; sleep 0.5
+[ "$(grep -c '^help|closed' "$SB/err")" -eq 1 ] || fail "Esc did not close the help"
+xdotool key F1; sleep 0.5
+[ "$(grep -c '^help|open' "$SB/err")" -eq 2 ] || fail "F1 did not open the help"
+xdotool key F1; sleep 0.5
+[ "$(grep -c '^help|closed' "$SB/err")" -eq 2 ] || fail "F1 did not close the help"
+kill -0 "$A" || fail "the window quit"
 echo "keys ok"
 echo PASS

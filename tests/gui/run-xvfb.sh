@@ -20,6 +20,10 @@ shoot() { # shoot NAME WIDTH HEIGHT [ARGS...]
     for _ in $(seq 1 50); do wid=$(xdotool search --pid "$pid" 2>/dev/null | head -1 || true); [ -n "$wid" ] && break; sleep 0.2; done
     [ -n "$wid" ] || { echo "no window for $name" >&2; kill "$pid"; return 1; }
     xdotool windowmove "$wid" 0 0 windowsize "$wid" "$w" "$h"; sleep 3
+    # SHOOT_KEY: a key pressed first (F1 shows the help overlay).
+    if [ -n "${SHOOT_KEY:-}" ]; then
+        xdotool mousemove 5 5 key "$SHOOT_KEY"; sleep 1
+    fi
     kill -0 "$pid" || { echo "GUI exited early ($name)" >&2; return 1; }
     # Capture the root window (works without a window manager) and crop.
     import -window root -crop "${w}x${h}+0+0" +repage "$out/$name.png"
@@ -29,6 +33,8 @@ echo '{"schema":2,"id":"soft","label":"Soft","state":"kept","confirmed_at":'"$(d
 shoot overview-1200 1200 800 --open overview
 shoot firewall-1200 1200 900 --open firewall
 shoot firewall-420 420 900 --open firewall
+SHOOT_KEY=F1 shoot help-960 960 800 --open overview
+SHOOT_KEY=F1 shoot help-420 420 600 --open overview
 NIRUSEC_TEST_PREVIEW=medium shoot preview-medium-960 960 800 --open firewall
 NIRUSEC_TEST_PREVIEW=hard shoot preview-hard-420 420 800 --open firewall
 now=$(date +%s)
