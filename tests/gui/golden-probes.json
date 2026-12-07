@@ -70,7 +70,7 @@
     },
     {
       "protocol": "tcp",
-      "address": "fd7a:115c:a1e0::6b39:d46c]%tailscale0",
+      "address": "fd7a:115c:a1e0::6b39:d46c%tailscale0",
       "port": 43621,
       "scope": "Tailscale"
     },
@@ -84,7 +84,7 @@
       "protocol": "tcp",
       "address": "100.67.212.107%tailscale0",
       "port": 53824,
-      "scope": "LAN"
+      "scope": "Tailscale"
     },
     {
       "protocol": "tcp",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.4 (2026-12-07)
+
+- Ports: an address bound to an interface is read correctly. An IPv6
+  address with an interface (`[fd7a:...]%tailscale0`) no longer shows a
+  stray `]`, and an address bound to `tailscale0` (such as
+  `100.67.212.107%tailscale0`) is shown as Tailscale instead of LAN.
+  Addresses in 100.64.0.0/10 and fd7a:115c:a1e0::/48 count as Tailscale
+  even when Tailscale is down, and sockets bound to `lo` as localhost.
+- SSH sessions from a Tailscale IPv6 peer with an interface are counted as
+  Tailscale instead of internet.
+
 ## 0.3.3 (2026-12-06)
 
 - The window toolkit and its widgets come from NIRUKIT 0.3.0, the crate

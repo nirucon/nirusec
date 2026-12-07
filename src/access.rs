@@ -30,32 +30,71 @@ impl Origin {
 
 pub const ORIGINS: [Origin; 3] = [Origin::Tailscale, Origin::Lan, Origin::Internet];
 
-pub fn classify(address: &str) -> Origin {
-    let address = address.trim_matches(['[', ']']);
-    let address = address.split('%').next().unwrap_or(address);
-    let address = address.strip_prefix("::ffff:").unwrap_or(address);
-    match address.parse::<IpAddr>() {
-        Ok(IpAddr::V4(ip)) => {
+/// Split the host part of an `ss` address into the bare IP text and the
+/// interface (zone) it is bound to. `ss` prints `[v6]%if`, and other tools
+/// `[v6%if]`; plain `v6%if`, `v4%if`, `[v6]`, `v4` and `*` are accepted too.
+pub fn split_host(host: &str) -> (&str, Option<&str>) {
+    let (inner, outer_zone) = match host.strip_prefix('[') {
+        Some(rest) => match rest.split_once(']') {
+            Some((inner, after)) => (inner, after.strip_prefix('%')),
+            None => (rest, None),
+        },
+        None => (host, None),
+    };
+    let (ip, inner_zone) = match inner.split_once('%') {
+        Some((ip, zone)) => (ip, Some(zone)),
+        None => (inner, None),
+    };
+    (
+        ip,
+        outer_zone.or(inner_zone).filter(|zone| !zone.is_empty()),
+    )
+}
+
+/// Tailscale addresses: 100.64.0.0/10 and fd7a:115c:a1e0::/48.
+pub fn is_tailscale(ip: &IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
             let o = ip.octets();
-            if o[0] == 100 && (64..=127).contains(&o[1]) {
-                Origin::Tailscale
-            } else if ip.is_private() || ip.is_link_local() || ip.is_loopback() {
-                Origin::Lan
-            } else {
-                Origin::Internet
-            }
+            o[0] == 100 && (64..=127).contains(&o[1])
         }
-        Ok(IpAddr::V6(ip)) => {
+        IpAddr::V6(ip) => {
             let s = ip.segments();
-            if s[0] == 0xfd7a && s[1] == 0x115c && s[2] == 0xa1e0 {
-                Origin::Tailscale
-            } else if ip.is_unique_local() || ip.is_unicast_link_local() || ip.is_loopback() {
+            s[0] == 0xfd7a && s[1] == 0x115c && s[2] == 0xa1e0
+        }
+    }
+}
+
+/// Parse an IP, also as an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`).
+pub fn parse_ip(text: &str) -> Option<IpAddr> {
+    text.strip_prefix("::ffff:")
+        .unwrap_or(text)
+        .parse::<IpAddr>()
+        .ok()
+}
+
+pub fn classify(address: &str) -> Origin {
+    let (address, zone) = split_host(address);
+    if zone == Some(TAILSCALE_IFACE) {
+        return Origin::Tailscale;
+    }
+    match parse_ip(address) {
+        Some(ip) if is_tailscale(&ip) => Origin::Tailscale,
+        Some(IpAddr::V4(ip)) => {
+            if ip.is_private() || ip.is_link_local() || ip.is_loopback() {
                 Origin::Lan
             } else {
                 Origin::Internet
             }
         }
-        Err(_) => Origin::Internet,
+        Some(IpAddr::V6(ip)) => {
+            if ip.is_unique_local() || ip.is_unicast_link_local() || ip.is_loopback() {
+                Origin::Lan
+            } else {
+                Origin::Internet
+            }
+        }
+        None => Origin::Internet,
     }
 }
 
@@ -288,16 +327,42 @@ mod tests {
         assert_eq!(classify("[fe80::1%eth0]"), Origin::Lan);
         assert_eq!(classify("::ffff:10.1.2.3"), Origin::Lan);
         assert_eq!(classify("8.8.8.8"), Origin::Internet);
+        assert_eq!(
+            classify("[fd7a:115c:a1e0::5]%tailscale0"),
+            Origin::Tailscale
+        );
+        assert_eq!(
+            classify("[fd7a:115c:a1e0::5%tailscale0]"),
+            Origin::Tailscale
+        );
+        assert_eq!(classify("100.67.212.107%tailscale0"), Origin::Tailscale);
+        assert_eq!(classify("[2001:db8::1]%eth0"), Origin::Internet);
+        assert_eq!(classify("fd7a:115d::1"), Origin::Lan);
+        assert_eq!(classify("100.128.0.1"), Origin::Internet);
+    }
+
+    #[test]
+    fn splits_hosts_with_zones() {
+        assert_eq!(
+            split_host("[fd7a::1]%tailscale0"),
+            ("fd7a::1", Some("tailscale0"))
+        );
+        assert_eq!(split_host("[fe80::1%eth0]"), ("fe80::1", Some("eth0")));
+        assert_eq!(split_host("fe80::1%eth0"), ("fe80::1", Some("eth0")));
+        assert_eq!(split_host("10.0.0.1%eth0"), ("10.0.0.1", Some("eth0")));
+        assert_eq!(split_host("[::]"), ("::", None));
+        assert_eq!(split_host("*"), ("*", None));
+        assert_eq!(split_host("0.0.0.0"), ("0.0.0.0", None));
     }
 
     #[test]
     fn counts_ssh_sessions() {
         let mut status = AccessStatus::default();
         count_ssh_sessions(
-            "0 0 100.64.1.2:22 100.101.2.3:51234\n0 0 [::ffff:192.168.1.5]:22 [::ffff:192.168.1.9]:4000\n0 0 192.168.1.5:41000 1.1.1.1:443\n",
+            "0 0 100.64.1.2:22 100.101.2.3:51234\n0 0 [::ffff:192.168.1.5]:22 [::ffff:192.168.1.9]:4000\n0 0 192.168.1.5:41000 1.1.1.1:443\n0 0 [fd7a:115c:a1e0::2]%tailscale0:22 [fd7a:115c:a1e0::9]%tailscale0:50000\n",
             &mut status,
         );
-        assert_eq!(status.ssh_sessions_tailscale, 1);
+        assert_eq!(status.ssh_sessions_tailscale, 2);
         assert_eq!(status.ssh_sessions_lan, 1);
         assert_eq!(status.ssh_sessions_public, 0);
     }

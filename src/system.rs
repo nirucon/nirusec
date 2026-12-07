@@ -200,48 +200,62 @@ fn tailscale_networks() -> Vec<String> {
     networks
 }
 
-fn is_private(address: &str) -> bool {
-    match address.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => {
-            ip.is_private()
-                || ip.is_link_local()
-                || (ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]))
-        }
-        Ok(std::net::IpAddr::V6(ip)) => ip.is_unique_local() || ip.is_unicast_link_local(),
-        Err(_) => true,
+fn is_private(ip: &std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_link_local(),
+        std::net::IpAddr::V6(ip) => ip.is_unique_local() || ip.is_unicast_link_local(),
     }
 }
 
-fn scope(address: &str, tailscale: &[String]) -> &'static str {
-    let address = address.trim_matches(['[', ']']);
-    if address == "::1" || address.starts_with("127.") {
+/// Where a listening socket can be reached from, by its bound address and
+/// the interface it is bound to (`%if`), if any.
+fn scope(address: &str, zone: Option<&str>, tailscale: &[String]) -> &'static str {
+    let ip = crate::access::parse_ip(address);
+    if zone == Some("lo") || ip.is_some_and(|ip| ip.is_loopback()) {
         "localhost"
-    } else if address == "0.0.0.0" || address == "::" || address == "*" {
-        "all interfaces"
-    } else if tailscale.iter().any(|item| item == address) || address.starts_with("fd7a:115c:a1e0")
+    } else if zone == Some(ufw::TAILSCALE_IFACE)
+        || tailscale.iter().any(|item| item == address)
+        || ip.is_some_and(|ip| crate::access::is_tailscale(&ip))
     {
         "Tailscale"
-    } else if is_private(address) {
+    } else if address == "*" || ip.is_some_and(|ip| ip.is_unspecified()) {
+        // A wildcard bound to some other interface may still face the
+        // internet; stay conservative.
+        "all interfaces"
+    } else if ip.is_none_or(|ip| is_private(&ip)) {
         "LAN"
     } else {
         "public"
     }
 }
 
+/// One line of `ss -Hln[tu]` (`State Recv-Q Send-Q Local Peer ...`) or of
+/// `ss -Htuln` (with a leading `Netid` column).
 fn socket_line(line: &str, protocol: &str, tailscale: &[String], out: &mut Vec<Port>) {
     let fields: Vec<&str> = line.split_whitespace().collect();
+    let netid = fields
+        .first()
+        .is_some_and(|f| matches!(*f, "tcp" | "udp" | "raw" | "sctp" | "u_str" | "u_dgr"));
+    let (protocol, fields) = if netid {
+        (fields[0], &fields[1..])
+    } else {
+        (protocol, &fields[..])
+    };
     if fields.len() < 4 {
         return;
     }
-    let local = fields[3];
-    let Some((address, port)) = local.rsplit_once(':') else {
+    let Some((host, port)) = fields[3].rsplit_once(':') else {
         return;
     };
     let Ok(port) = port.parse::<u16>() else {
         return;
     };
-    let address = address.trim_matches(['[', ']']);
-    let scope = scope(address, tailscale).to_string();
+    let (ip, zone) = crate::access::split_host(host);
+    let scope = scope(ip, zone, tailscale).to_string();
+    let address = match zone {
+        Some(zone) => format!("{ip}%{zone}"),
+        None => ip.to_string(),
+    };
     if out.iter().any(|item: &Port| {
         item.protocol == protocol && item.port == port && item.address == address
     }) {
@@ -249,7 +263,7 @@ fn socket_line(line: &str, protocol: &str, tailscale: &[String], out: &mut Vec<P
     }
     out.push(Port {
         protocol: protocol.into(),
-        address: address.into(),
+        address,
         port,
         scope,
     });
@@ -1011,5 +1025,116 @@ mod tests {
         assert_eq!(status.state, "warning");
         assert_eq!(status.summary, "1 firmware package(s) recommended");
         assert!(status.errors.is_empty());
+    }
+
+    /// Lines as `ss -tulnH` prints them (Netid first), and as the probe's
+    /// `ss -H -lnt` prints them (no Netid).
+    #[test]
+    fn parses_ss_listening_lines() {
+        let tailscale = vec!["100.67.212.107".to_string()];
+        let parse = |line: &str| {
+            let mut out = Vec::new();
+            socket_line(line, "tcp", &tailscale, &mut out);
+            let port = out.pop().expect("one port");
+            (port.protocol, port.address, port.port, port.scope)
+        };
+        let row =
+            |p: &str, a: &str, n: u16, s: &str| (p.to_string(), a.to_string(), n, s.to_string());
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 [fd7a:115c:a1e0::6b39:d46c]%tailscale0:43621 [::]:*"),
+            row(
+                "tcp",
+                "fd7a:115c:a1e0::6b39:d46c%tailscale0",
+                43621,
+                "Tailscale"
+            )
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 [fe80::1%eth0]:8080 [::]:*"),
+            row("tcp", "fe80::1%eth0", 8080, "LAN")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 fe80::1%eth0:8081 [::]:*"),
+            row("tcp", "fe80::1%eth0", 8081, "LAN")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 100.67.212.107%tailscale0:53824 0.0.0.0:*"),
+            row("tcp", "100.67.212.107%tailscale0", 53824, "Tailscale")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 192.168.1.5%eth0:8000 0.0.0.0:*"),
+            row("tcp", "192.168.1.5%eth0", 8000, "LAN")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 128 100.67.212.107:47831 0.0.0.0:*"),
+            row("tcp", "100.67.212.107", 47831, "Tailscale")
+        );
+        // A Tailscale address this machine does not hold right now.
+        assert_eq!(
+            parse("tcp LISTEN 0 128 100.101.2.3:5000 0.0.0.0:*"),
+            row("tcp", "100.101.2.3", 5000, "Tailscale")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 128 [fd7a:115c:a1e0::1]:5001 [::]:*"),
+            row("tcp", "fd7a:115c:a1e0::1", 5001, "Tailscale")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 4096 *:9800 *:*"),
+            row("tcp", "*", 9800, "all interfaces")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*"),
+            row("tcp", "0.0.0.0", 22, "all interfaces")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 128 [::]:22 [::]:*"),
+            row("tcp", "::", 22, "all interfaces")
+        );
+        assert_eq!(
+            parse("udp UNCONN 0 0 0.0.0.0:41641 0.0.0.0:*"),
+            row("udp", "0.0.0.0", 41641, "all interfaces")
+        );
+        assert_eq!(
+            parse("udp UNCONN 0 0 [::]:41641 [::]:*"),
+            row("udp", "::", 41641, "all interfaces")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 127.0.0.1:61209 0.0.0.0:*"),
+            row("tcp", "127.0.0.1", 61209, "localhost")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 [::1]:631 [::]:*"),
+            row("tcp", "::1", 631, "localhost")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 0.0.0.0%lo:7000 0.0.0.0:*"),
+            row("tcp", "0.0.0.0%lo", 7000, "localhost")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 *%tailscale0:7001 *:*"),
+            row("tcp", "*%tailscale0", 7001, "Tailscale")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 203.0.113.7:443 0.0.0.0:*"),
+            row("tcp", "203.0.113.7", 443, "public")
+        );
+        assert_eq!(
+            parse("tcp LISTEN 0 5 [2001:db8::7]:443 [::]:*"),
+            row("tcp", "2001:db8::7", 443, "public")
+        );
+        // The probe's own format, without the Netid column.
+        assert_eq!(
+            parse("LISTEN 0 4096 [fd7a:115c:a1e0::6b39:d46c]%tailscale0:43621 [::]:*"),
+            row(
+                "tcp",
+                "fd7a:115c:a1e0::6b39:d46c%tailscale0",
+                43621,
+                "Tailscale"
+            )
+        );
+        assert_eq!(
+            parse("LISTEN 0 4096 100.67.212.107%tailscale0:53824 0.0.0.0:*"),
+            row("tcp", "100.67.212.107%tailscale0", 53824, "Tailscale")
+        );
     }
 }
