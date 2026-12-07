@@ -36,6 +36,14 @@ click() {
     set -- $(at "$1"); xdotool mousemove "$1" "$2" click 1; sleep 0.5
 }
 ops() { cat "$SB/tx/ops.log" 2>/dev/null || true; }
+# Wait up to 5 s until PATTERN has been traced COUNT times (slow runners).
+seen() {
+    n=0
+    while [ "$(grep -c "$1" "$SB/err")" -lt "$2" ]; do
+        n=$((n + 1)); [ $n -lt 50 ] || return 1; sleep 0.1
+    done
+    [ "$(grep -c "$1" "$SB/err")" -eq "$2" ]
+}
 
 NIRUSEC_TIMING=1 "$BIN" --open firewall 2>"$SB/err" &
 A=$!
@@ -100,15 +108,11 @@ xdotool key ctrl+1; sleep 0.5
 ops | grep -q '^safe-mode' && fail "Esc ran safe mode"
 # The help overlay: '?' and F1 open it, Esc and F1 close it, and the keys
 # pressed while it is open do nothing underneath.
-xdotool key question; sleep 0.5
-[ "$(grep -c '^help|open' "$SB/err")" -eq 1 ] || fail "? did not open the help"
+xdotool key question; seen '^help|open' 1 || fail "? did not open the help"
 xdotool key ctrl+2; sleep 0.3
-xdotool key Escape; sleep 0.5
-[ "$(grep -c '^help|closed' "$SB/err")" -eq 1 ] || fail "Esc did not close the help"
-xdotool key F1; sleep 0.5
-[ "$(grep -c '^help|open' "$SB/err")" -eq 2 ] || fail "F1 did not open the help"
-xdotool key F1; sleep 0.5
-[ "$(grep -c '^help|closed' "$SB/err")" -eq 2 ] || fail "F1 did not close the help"
+xdotool key Escape; seen '^help|closed' 1 || fail "Esc did not close the help"
+xdotool key F1; seen '^help|open' 2 || fail "F1 did not open the help"
+xdotool key F1; seen '^help|closed' 2 || fail "F1 did not close the help"
 kill -0 "$A" || fail "the window quit"
 echo "keys ok"
 echo PASS
