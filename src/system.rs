@@ -725,16 +725,59 @@ pub fn logs_status() -> LogsStatus {
 }
 
 pub fn collect() -> Status {
-    let hostname = hostname();
-    let firewall = firewall_status();
     let profile = crate::profiles::read_status();
+    if let Some(probes) = test_probes() {
+        return assemble(probes, None, profile);
+    }
     let (ports, ports_error) = listening_ports();
-    let updates = updates_status();
-    let firmware = firmware_status();
-    let docker = docker_status();
-    let logs = logs_status();
     let access = access_status(&ports);
-    let mut errors = Vec::new();
+    let probes = Status {
+        hostname: hostname(),
+        firewall: firewall_status(),
+        ports,
+        updates: updates_status(),
+        firmware: firmware_status(),
+        docker: docker_status(),
+        logs: logs_status(),
+        access,
+        ..Status::default()
+    };
+    assemble(probes, ports_error, profile)
+}
+
+/// Test-only: with the fixture helper in use (`NIRUSEC_HELPER` set),
+/// `NIRUSEC_TEST_PROBES` names a status JSON whose host probes (hostname,
+/// firewall, ports, updates, firmware, Docker, logs, SSH access) stand in for
+/// the live ones, so golden images do not depend on the machine or the moment.
+fn test_probes() -> Option<Status> {
+    std::env::var_os("NIRUSEC_HELPER")?;
+    let path = std::env::var_os("NIRUSEC_TEST_PROBES")?;
+    let parsed = fs::read_to_string(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|text| serde_json::from_str::<Status>(&text).map_err(|e| e.to_string()));
+    Some(parsed.unwrap_or_else(|error| Status {
+        errors: vec![format!(
+            "test probes {}: {error}",
+            Path::new(&path).display()
+        )],
+        ..Status::default()
+    }))
+}
+
+/// The verdict, summary and error list over one set of probe results.
+fn assemble(probes: Status, ports_error: Option<String>, profile: ProfileStatus) -> Status {
+    let Status {
+        hostname,
+        firewall,
+        ports,
+        updates,
+        firmware,
+        docker,
+        logs,
+        access,
+        mut errors,
+        ..
+    } = probes;
     if let Some(error) = &ports_error {
         errors.push(error.clone());
     }
@@ -950,5 +993,23 @@ pub fn update_firmware(device: &str) -> HelperResponse {
     match run_root_command("fwupdmgr", &args) {
         Ok(output) => ufw::success("Selected device firmware update completed", Some(output)),
         Err(error) => ufw::failure(&error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn golden_probes_assemble_to_a_steady_status() {
+        let text = include_str!("../tests/gui/golden-probes.json");
+        let probes: Status = serde_json::from_str(text).expect("golden probes parse");
+        let status = assemble(probes, None, ProfileStatus::default());
+        assert_eq!(status.hostname, "golden");
+        assert_eq!(status.access.ssh_sessions(), 3);
+        assert_eq!(status.ports.len(), 13);
+        assert_eq!(status.state, "warning");
+        assert_eq!(status.summary, "1 firmware package(s) recommended");
+        assert!(status.errors.is_empty());
     }
 }

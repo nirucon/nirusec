@@ -80,6 +80,9 @@ pub fn window_seconds() -> i64 {
 }
 
 pub fn now() -> i64 {
+    if let Some(at) = crate::cache::test_now() {
+        return at;
+    }
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs() as i64)

@@ -4,6 +4,7 @@ use std::{
     io::Write,
     os::unix::fs::OpenOptionsExt,
     path::PathBuf,
+    sync::OnceLock,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -33,6 +34,9 @@ pub fn age_seconds(status: &Status) -> i64 {
 }
 
 pub fn now() -> i64 {
+    if let Some(at) = test_now() {
+        return at;
+    }
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -57,6 +61,17 @@ pub fn write(status: &Status) -> Result<(), String> {
     file.sync_all().ok();
     fs::rename(&temp, &path).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Test-only stopped clock: with the fixture helper in use (`NIRUSEC_HELPER`
+/// set), `NIRUSEC_TEST_NOW` (Unix seconds) is the time everywhere, so golden
+/// images show the same "checked" ages and times on every run.
+pub fn test_now() -> Option<i64> {
+    static AT: OnceLock<Option<i64>> = OnceLock::new();
+    *AT.get_or_init(|| {
+        std::env::var_os("NIRUSEC_HELPER")?;
+        std::env::var("NIRUSEC_TEST_NOW").ok()?.trim().parse().ok()
+    })
 }
 
 /// A short-lived, crash-tolerant check lock. A stale lock from a killed checker

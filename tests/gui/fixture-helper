@@ -3,7 +3,8 @@
 # Never installed; returns canned JSON so the GUI can be screenshot in Xvfb.
 import json, os, sys, time
 op = sys.argv[1] if len(sys.argv) > 1 else ""
-now = int(time.time())
+# NIRUSEC_TEST_NOW stops the clock for golden images, as in the GUI.
+now = int(os.environ.get("NIRUSEC_TEST_NOW") or time.time())
 state_dir = os.environ.get("NIRUSEC_TEST_STATE_DIR")
 if state_dir:
     # The end-to-end test reads which operations the GUI asked for.

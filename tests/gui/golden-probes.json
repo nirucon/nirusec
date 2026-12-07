@@ -1,0 +1,147 @@
+{
+  "hostname": "golden",
+  "firewall": {
+    "installed": true,
+    "enabled": true,
+    "incoming": "DROP",
+    "outgoing": "ACCEPT",
+    "ipv6": true,
+    "rules_available": false,
+    "rules": [],
+    "error": null,
+    "running": null,
+    "boot_enabled": true,
+    "added": []
+  },
+  "ports": [
+    {
+      "protocol": "tcp",
+      "address": "0.0.0.0",
+      "port": 22,
+      "scope": "all interfaces"
+    },
+    {
+      "protocol": "tcp",
+      "address": "::",
+      "port": 22,
+      "scope": "all interfaces"
+    },
+    {
+      "protocol": "tcp",
+      "address": "*",
+      "port": 9800,
+      "scope": "all interfaces"
+    },
+    {
+      "protocol": "udp",
+      "address": "0.0.0.0",
+      "port": 41641,
+      "scope": "all interfaces"
+    },
+    {
+      "protocol": "udp",
+      "address": "::",
+      "port": 41641,
+      "scope": "all interfaces"
+    },
+    {
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "port": 1025,
+      "scope": "localhost"
+    },
+    {
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "port": 1143,
+      "scope": "localhost"
+    },
+    {
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "port": 34845,
+      "scope": "localhost"
+    },
+    {
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "port": 39793,
+      "scope": "localhost"
+    },
+    {
+      "protocol": "tcp",
+      "address": "fd7a:115c:a1e0::6b39:d46c]%tailscale0",
+      "port": 43621,
+      "scope": "Tailscale"
+    },
+    {
+      "protocol": "tcp",
+      "address": "100.67.212.107",
+      "port": 47831,
+      "scope": "Tailscale"
+    },
+    {
+      "protocol": "tcp",
+      "address": "100.67.212.107%tailscale0",
+      "port": 53824,
+      "scope": "LAN"
+    },
+    {
+      "protocol": "tcp",
+      "address": "127.0.0.1",
+      "port": 61209,
+      "scope": "localhost"
+    }
+  ],
+  "updates": {
+    "manager": "APT",
+    "count": 0,
+    "packages": [],
+    "security_known": false,
+    "error": null
+  },
+  "firmware": {
+    "manager": "Debian",
+    "recommended": [
+      "firmware-linux",
+      "firmware-iwlwifi",
+      "firmware-sof-signed",
+      "intel-microcode"
+    ],
+    "missing": [
+      "firmware-iwlwifi"
+    ],
+    "unknown": [],
+    "microcode_missing": false,
+    "fwupd_available": false,
+    "fwupd_summary": "fwupd is not installed",
+    "fwupd_updates": false,
+    "fwupd_error": null,
+    "devices": [],
+    "error": null
+  },
+  "docker": {
+    "installed": true,
+    "available": true,
+    "containers": [],
+    "error": null
+  },
+  "logs": {
+    "available": true,
+    "source": "journalctl -k",
+    "window": "last 6 hours",
+    "truncated": false,
+    "blocked": 0,
+    "allowed": 0,
+    "top": [],
+    "error": null
+  },
+  "access": {
+    "ssh_listening": true,
+    "ssh_scope": "all interfaces",
+    "ssh_sessions_tailscale": 2,
+    "ssh_sessions_lan": 1,
+    "ssh_sessions_public": 0,
+    "tailscale_up": true
+  }
+}
