@@ -111,8 +111,11 @@ ops | grep -q '^safe-mode' && fail "Esc ran safe mode"
 xdotool key question; seen '^help|open' 1 || fail "? did not open the help"
 xdotool key ctrl+2; sleep 0.3
 xdotool key Escape; seen '^help|closed' 1 || fail "Esc did not close the help"
-xdotool key F1; seen '^help|open' 2 || fail "F1 did not open the help"
-xdotool key F1; seen '^help|closed' 2 || fail "F1 did not close the help"
+# F1 by its keycode: some xdotool builds send the keysym F1 on another
+# level of the key (with a modifier), which is not the plain F1 a person presses.
+f1=$(xmodmap -display "$D" -pke 2>/dev/null | awk '$4 == "F1" {print $2; exit}')
+xdotool key "${f1:-F1}"; seen '^help|open' 2 || fail "F1 did not open the help"
+xdotool key "${f1:-F1}"; seen '^help|closed' 2 || fail "F1 did not close the help"
 kill -0 "$A" || fail "the window quit"
 echo "keys ok"
 echo PASS
