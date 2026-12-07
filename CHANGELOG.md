@@ -19,7 +19,8 @@ Needs NIRUKIT 0.6.0.
   `Ctrl+Alt+1` to `Ctrl+Alt+7`, `Shift+Esc`, `Shift+F5`, `Ctrl+Shift+R`
   and `Ctrl+Alt+Shift+R`. `Ctrl+Q` and `Ctrl+R` now also work with Caps
   Lock on. Only Super combinations (`Ctrl+Super+Q` and the like) no longer
-  reach NIRUSEC: Super is never an in-app key in the suite.
+  reach NIRUSEC: Super is never an in-app key in the suite, since the
+  window manager owns it. This loss is intended.
 - Errors when a background job cannot start read the suite's way: "Could
   not start the status check: ...".
 - HiDPI: the widget layer of NIRUKIT 0.6.0 does not scale its fonts and
