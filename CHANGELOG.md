@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 (2026-12-12)
+
+Nirufont via NIRUKIT 0.11.0; old fonts remain the fallback. The text is
+drawn in Nirufont Mono (NIRUKIT's font pattern: Nirufont Mono,
+JetBrainsMono Nerd Font, JetBrains Mono, DejaVu Sans Mono) when Nirufont
+is installed; without it the app looks as before. A `font_path` the user
+set still wins.
+
+- Icons: the dismiss button, the allowed and blocked marks of the headline
+  and the warning mark of a confirmation are Nirufont icons (close, check,
+  cross, Solid status-warning), else the old marks.
+
 ## 0.4.0 (2026-12-07)
 
 Needs NIRUKIT 0.6.0.

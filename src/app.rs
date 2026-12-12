@@ -4,6 +4,7 @@ use crate::gui::theme::Palette;
 use crate::gui::ui::WidgetApp as App;
 use crate::gui::ui::{keys, Btn, Frame, KeyEv, State, Sz, Ui};
 use crate::keymap::K;
+use nirukit::icons as nf;
 use nirusec::{
     access::{self, Eval, Origin},
     cache,
@@ -1341,7 +1342,8 @@ impl NirusecApp {
             let mut dismiss = false;
             ui.flow(|ui| {
                 ui.label(&message, Sz::Body, color);
-                if ui.button_ex("✕", Btn::default().small()) {
+                let close = ui.tx.icon_or(nf::CLOSE, '✕').to_string();
+                if ui.button_ex(&close, Btn::default().small()) {
                     dismiss = true;
                 }
                 ui.tooltip("Dismiss");
@@ -1487,11 +1489,13 @@ impl NirusecApp {
             ui.label(&explain::profile_line(&self.profile), Sz::Body, pal.muted);
             ui.space(4);
             ui.label(&headline.detail, Sz::Body, pal.foreground);
+            let allowed = ui.tx.icon_or(nf::CHECK, '✔');
+            let blocked = ui.tx.icon_or(nf::CROSS, '✖');
             for line in &headline.allowed {
-                ui.label(&format!("  ✔ {line}"), Sz::Body, pal.foreground);
+                ui.label(&format!("  {allowed} {line}"), Sz::Body, pal.foreground);
             }
             for line in &headline.blocked {
-                ui.label(&format!("  ✖ {line}"), Sz::Body, pal.foreground);
+                ui.label(&format!("  {blocked} {line}"), Sz::Body, pal.foreground);
             }
             if headline.level == Level::Good {
                 ui.label(
@@ -2100,8 +2104,9 @@ impl NirusecApp {
                     ui.label(&confirm.body, Sz::Body, pal.foreground);
                     if !confirm.warnings.is_empty() {
                         ui.space(6);
+                        let mark = ui.tx.icon_or(nf::solid(nf::STATUS_WARNING), '⚠');
                         for warning in &confirm.warnings {
-                            ui.strong(&format!("⚠ {warning}"), Sz::Body, pal.warning);
+                            ui.strong(&format!("{mark} {warning}"), Sz::Body, pal.warning);
                         }
                     }
                     if !confirm.commands.is_empty() {
